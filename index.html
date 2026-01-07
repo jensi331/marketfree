@@ -1,18 +1,20 @@
+</html>
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Comunidad AM&T | Admin Edition</title>
+    <title>MarketFree | Admin Edition</title>
     <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <link rel="stylesheet" href="style.css">
+    
+    <link rel="stylesheet" href="style.css?v=1.1">
 </head>
 <body>
 
-    <div id="authScreen" class="overlay">
+    <div id="authScreen" class="overlay" style="background: #0f0f0f; opacity: 1; z-index: 10000;">
         <div class="auth-box">
-            <h2 class="pixel-font">AM&T DATABASE</h2>
+            <h2 class="pixel-font" style="margin-bottom: 20px;">MARKET<span class="gold">FREE</span></h2>
             <div id="loginForm">
                 <input type="text" id="logUser" class="input-field" placeholder="Gamertag">
                 <input type="password" id="logPass" class="input-field" placeholder="Password">
@@ -29,7 +31,8 @@
     </div>
 
     <header>
-        <div class="pixel-font title">CENTRO <span class="gold">AM&T</span></div>
+        <div class="pixel-font title">MARKET<span class="gold">FREE</span></div>
+        
         <div id="userData" class="hidden user-data">
             <span id="roleTag" class="tag">USER</span>
             <span id="userNameDisplay">...</span>
@@ -50,25 +53,28 @@
 
     <div class="container">
         <div id="uploadSection" class="hidden upload-box">
-            <h3 class="pixel-font">PUBLICAR</h3>
+            <h3 class="pixel-font">PUBLICAR APORTE</h3>
             <div class="upload-grid">
-                <input id="upTitle" class="input-field" placeholder="Título">
+                <input id="upTitle" class="input-field" placeholder="Título del Proyecto">
+                
                 <select id="upType" class="input-field">
                     <option value="addon">Addon</option>
                     <option value="map">Mapa</option>
                     <option value="texture">Textura</option>
+                    <option value="skin">Skin Pack</option>
                 </select>
                 
-                <div class="input-field" style="display: flex; align-items: center; gap: 10px; background: #111; grid-column: span 1;">
-                    <label for="upFile" class="pixel-font" style="font-size: 7px; cursor: pointer; color: var(--gold); border: 1px solid #333; padding: 5px;">SUBIR FOTO</label>
+                <div class="input-field" style="display: flex; align-items: center; gap: 10px; background: #000; grid-column: span 1;">
+                    <label for="upFile" class="pixel-font" style="font-size: 7px; cursor: pointer; color: var(--gold); border: 1px solid #333; padding: 5px;">FOTO</label>
                     <input type="file" id="upFile" accept="image/*" style="display: none;" onchange="document.getElementById('fileName').innerText = this.files[0].name">
                     <span id="fileName" style="font-size: 8px; color: #777; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Sin archivo</span>
                 </div>
 
                 <input id="upPrice" type="number" class="input-field" placeholder="Precio GC">
-                <input id="upLink" class="input-field full-row" placeholder="URL Descarga (Mediafire, Mega, etc)">
+                <input id="upVersion" class="input-field" placeholder="Versión">
+                <input id="upLink" class="input-field full-row" placeholder="URL Descarga">
             </div>
-            <button onclick="amt.upload()" class="btn full-width" style="margin-top:10px;">ENVIAR APORTE</button>
+            <button onclick="amt.upload()" class="btn full-width" style="margin-top:10px;">ENVIAR</button>
         </div>
 
         <div id="topSection" class="hidden top-section">
@@ -80,14 +86,14 @@
         </div>
     </div>
 
-    <div id="modModal" class="overlay hidden mod-layer">
-        <div class="mod-box">
+    <div id="modModal" class="overlay hidden" style="z-index: 20000; background: rgba(0,0,0,0.85);">
+        <div class="auth-box" style="border-color: var(--gold);">
             <h3 class="pixel-font">MODERAR: <br><span id="modTargetName" class="gold"></span></h3>
             <input type="hidden" id="modTargetId">
-            <div class="mod-buttons">
-                <button onclick="amt.applyMod('mute', 10)" class="btn">SILENCIAR 10M</button>
-                <button onclick="amt.applyMod('ban')" class="btn btn-red">BANEAR</button>
-                <button onclick="document.getElementById('modModal').classList.add('hidden')" class="btn btn-cancel">SALIR</button>
+            <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 20px;">
+                <button onclick="amt.applyMod('mute', 10)" class="btn">SILENCIAR 10 MIN</button>
+                <button onclick="amt.applyMod('ban')" class="btn btn-red">BANEAR PERMANENTE</button>
+                <button onclick="document.getElementById('modModal').classList.add('hidden')" class="btn btn-cancel">CANCELAR</button>
             </div>
         </div>
     </div>
@@ -97,21 +103,23 @@
 
     <div id="chatContainer" class="chat-container hidden">
         <div id="adminMenu" class="admin-panel hidden">
-            <div class="pixel-font admin-title">ADMIN PANEL</div>
-            <button onclick="amt.adminGive(500)" class="btn btn-small">+500 GC</button>
-            <button onclick="amt.adminGive(-500)" class="btn btn-red btn-small">-500 GC</button>
-            <button onclick="amt.clearGlobalChat()" class="btn btn-red btn-small">BORRAR CHAT</button>
+            <div class="pixel-font admin-title">ADMIN</div>
+            <button onclick="amt.adminGive(500)" class="btn btn-small">+500</button>
+            <button onclick="amt.adminGive(-500)" class="btn btn-red btn-small">-500</button>
+            <button onclick="amt.clearGlobalChat()" class="btn btn-red btn-small">LIMPIAR</button>
         </div>
 
         <div id="chatWindow" class="chat-window">
-            <div class="pixel-font chat-header">GLOBAL CHAT</div>
+            <div class="pixel-font chat-header">CHAT</div>
             <div id="messages" class="chat-msgs"></div>
             <div class="chat-input-area">
-                <input type="text" id="chatInput" class="input-field" placeholder="Escribe algo..." onkeypress="amt.handleChat(event)">
+                <input type="text" id="chatInput" class="input-field" placeholder="Mensaje..." onkeypress="amt.handleChat(event)">
             </div>
         </div>
     </div>
 
-    <script src="app.js"></script>
+    <div id="achievement-container" style="position: fixed; top: 20px; right: 20px; z-index: 10000; pointer-events: none;"></div>
+
+    <script src="app.js?v=1.1"></script>
 </body>
 </html>
