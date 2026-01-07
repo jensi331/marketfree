@@ -1,0 +1,347 @@
+// Configuración de Supabase
+const URL_DB = 'https://iktuqqsmdezgvqfwtcys.supabase.co';
+const KEY_DB = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlrdHVxcXNtZGV6Z3ZxZnd0Y3lzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njc3MzgyNjgsImV4cCI6MjA4MzMxNDI2OH0.5mhYPm_PG9-oqwDVGVHy-62kfYJV5BuWYvQstcJk_Nk';
+const client = supabase.createClient(URL_DB, KEY_DB);
+
+class HubManager {
+    constructor() {
+        this.user = null;
+        this.currentFilter = 'all';
+        this.lastMessageTime = 0;
+        this.init();
+    }
+
+    async init() {
+        // Verificar sesión activa al cargar
+        const { data: { session } } = await client.auth.getSession();
+        if (session) {
+            await this.loadProfile(session.user.id);
+        } else {
+            this.fetchItems();
+        }
+        this.listenChat();
+    }
+
+    async loadProfile(id) {
+        const { data } = await client.from('profiles').select('*').eq('id', id).single();
+        if (data) {
+            // Si el usuario está baneado, cerrar sesión automáticamente
+            if (data.role === 'banned') return this.logout();
+            
+            this.user = data;
+            
+            // Actualizar Interfaz de Usuario
+            document.getElementById('authScreen').classList.add('hidden');
+            document.getElementById('userData').classList.remove('hidden');
+            document.getElementById('userNameDisplay').innerText = data.username;
+            document.getElementById('userCoins').innerText = data.coins;
+            
+            const tag = document.getElementById('roleTag');
+            tag.innerText = data.role.toUpperCase(); 
+            tag.className = `tag tag-${data.role}`;
+            
+            // Mostrar secciones según rol
+            if (['owner', 'admin', 'colaborador'].includes(data.role)) {
+                document.getElementById('uploadSection').classList.remove('hidden');
+            }
+            if (['owner', 'admin'].includes(data.role)) {
+                document.getElementById('adminBtn').classList.remove('hidden');
+            }
+            this.fetchItems();
+        }
+    }
+
+    async login() {
+        const u = document.getElementById('logUser').value.trim();
+        const p = document.getElementById('logPass').value;
+        const { error } = await client.auth.signInWithPassword({ 
+            email: `${u.toLowerCase()}@amt.com`, 
+            password: p 
+        });
+        if (error) alert("Error de acceso: Verifica tus credenciales."); 
+        else location.reload();
+    }
+
+    async register() {
+        const u = document.getElementById('regUser').value.trim();
+        const p = document.getElementById('regPass').value;
+        if(!u || p.length < 6) return alert("Datos inválidos. La contraseña debe tener al menos 6 caracteres.");
+        
+        const { error } = await client.auth.signUp({ 
+            email: `${u.toLowerCase()}@amt.com`, 
+            password: p 
+        });
+        
+        if (error) alert(error.message); 
+        else { 
+            alert("¡Cuenta creada con éxito! Ahora puedes iniciar sesión."); 
+            location.reload(); 
+        }
+    }
+
+    async fetchItems() {
+        let q = client.from('items').select('*').order('created_at', { ascending: false });
+        
+        if(this.currentFilter !== 'all') {
+            q = q.eq('type', this.currentFilter);
+        }
+        
+        const { data } = await q;
+        const g = document.getElementById('grid'); 
+        g.innerHTML = '';
+        
+        const isAdmin = this.user && ['owner', 'admin'].includes(this.user.role);
+
+        data?.forEach(i => {
+            const deleteBtn = isAdmin ? `<button class="btn btn-red btn-small" onclick="amt.deleteItem(${i.id})">BORRAR</button>` : '';
+            g.innerHTML += `
+                <div class="card">
+                    <img src="${i.image_url}" class="card-img" onerror="this.src='https://via.placeholder.com/300x160?text=SIN+IMAGEN'">
+                    <div class="card-content">
+                        <h4 class="pixel-font" style="font-size:9px; margin-bottom:10px;">${i.title}</h4>
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <span style="color:var(--mc-green); font-weight:bold; font-size:12px;">⛃ ${i.price}</span>
+                            <div style="display:flex;">
+                                ${deleteBtn}
+                                <button class="btn" onclick="amt.buy(${i.id}, ${i.price}, '${i.link}')">BAJAR</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+        });
+    }
+
+    async upload() {
+        const t = document.getElementById('upTitle').value;
+        const l = document.getElementById('upLink').value;
+        const fileInput = document.getElementById('upFile');
+        const file = fileInput.files[0];
+
+        if (!t || !l || !file) {
+            return alert("Por favor, completa el título, el link de descarga y selecciona una imagen.");
+        }
+
+        try {
+            // 1. Subir imagen al Bucket 'addons'
+            const fileName = `${Date.now()}_${file.name}`;
+            const { error: uploadError } = await client.storage
+                .from('addons')
+                .upload(fileName, file);
+
+            if (uploadError) throw uploadError;
+
+            // 2. Obtener URL pública
+            const { data: { publicUrl } } = client.storage
+                .from('addons')
+                .getPublicUrl(fileName);
+
+            // 3. Guardar en base de datos
+            const { error: insertError } = await client.from('items').insert([{ 
+                title: t, 
+                type: document.getElementById('upType').value, 
+                image_url: publicUrl, 
+                price: parseInt(document.getElementById('upPrice').value) || 0, 
+                link: l, 
+                author_id: this.user.id 
+            }]);
+
+            if (insertError) throw insertError;
+
+            alert("¡Aporte publicado correctamente!");
+            location.reload();
+
+        } catch (e) {
+            console.error(e);
+            alert("Error en el proceso: " + e.message);
+        }
+    }
+
+    async deleteItem(id) {
+        if (!confirm("¿Seguro que quieres eliminar este aporte?")) return;
+        const { error } = await client.from('items').delete().eq('id', id);
+        if (error) alert("No se pudo eliminar."); 
+        else this.fetchItems();
+    }
+
+    async handleChat(e) {
+        if(e.key === 'Enter' && this.user && e.target.value.trim()) {
+            const msg = e.target.value.trim();
+            const isAdmin = ['owner', 'admin'].includes(this.user.role);
+
+            // Comandos de Administrador
+            if (msg.startsWith('/') && isAdmin) {
+                const args = msg.split(' ');
+                const cmd = args[0].toLowerCase();
+
+                if (cmd === '/give') {
+                    this.adminGive(parseInt(args[1]) || 0);
+                }
+                if (cmd === '/setrole' && this.user.role === 'owner') {
+                    const { data: target } = await client.from('profiles').select('id').eq('username', args[2]).single();
+                    if(target) {
+                        await client.from('profiles').update({ role: args[1] }).eq('id', target.id);
+                        alert(`Rol ${args[1]} asignado a ${args[2]}`);
+                    }
+                }
+                e.target.value = ''; return;
+            }
+
+            // Verificar Mute
+            if (this.user.mute_until && new Date(this.user.mute_until) > new Date()) {
+                return alert("Estás silenciado temporalmente.");
+            }
+            
+            await client.from('messages').insert([{ 
+                text: msg, 
+                user_name: this.user.username, 
+                role: this.user.role, 
+                user_id: this.user.id 
+            }]);
+            e.target.value = '';
+        }
+    }
+
+    async adminGive(val) {
+        const newC = this.user.coins + val;
+        await client.from('profiles').update({ coins: newC }).eq('id', this.user.id);
+        this.user.coins = newC;
+        document.getElementById('userCoins').innerText = newC;
+    }
+
+    async clearGlobalChat() {
+        if (confirm("¿Limpiar historial de chat para todos?")) {
+            await client.from('messages').delete().neq('user_id', 'SYSTEM');
+            alert("Chat limpiado.");
+        }
+    }
+
+    listenChat() {
+        // Cargar últimos 20 mensajes
+        client.from('messages').select('*').order('created_at', {ascending: false}).limit(20)
+        .then(({data}) => data?.reverse().forEach(m => this.renderMsg(m)));
+
+        // Escuchar nuevos mensajes en tiempo real
+        client.channel('chat').on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, p => {
+            if (p.eventType === 'INSERT') this.renderMsg(p.new);
+            if (p.eventType === 'DELETE') document.getElementById('messages').innerHTML = '';
+        }).subscribe();
+    }
+
+    renderMsg(m) {
+        const box = document.getElementById('messages');
+        const isAdmin = this.user && ['owner', 'admin'].includes(this.user.role);
+        const click = isAdmin && m.user_id !== 'SYSTEM' ? `onclick="amt.openModMenu('${m.user_id}', '${m.user_name}')" style="cursor:pointer;"` : "";
+        
+        box.innerHTML += `
+            <div class="msg-line">
+                <strong ${click} class="msg-${m.role}">[${m.role.toUpperCase()}] ${m.user_name}:</strong> 
+                <span style="color:#eee">${m.text}</span>
+            </div>`;
+        box.scrollTop = box.scrollHeight;
+    }
+
+    openModMenu(id, name) {
+        if(this.user.id === id) return;
+        document.getElementById('modTargetId').value = id;
+        document.getElementById('modTargetName').innerText = name;
+        document.getElementById('modModal').classList.remove('hidden');
+    }
+
+    async applyMod(type, time) {
+        const tid = document.getElementById('modTargetId').value;
+        if(type === 'mute') {
+            const d = new Date(Date.now() + time * 60000).toISOString();
+            await client.from('profiles').update({ mute_until: d }).eq('id', tid);
+            alert("Usuario silenciado correctamente.");
+        } else if (type === 'ban') {
+            await client.from('profiles').update({ role: 'banned' }).eq('id', tid);
+            alert("Usuario baneado permanentemente.");
+        }
+        document.getElementById('modModal').classList.add('hidden');
+    }
+
+    async buy(id, price, link) {
+        if (!this.user) return alert("Inicia sesión para descargar.");
+        if (this.user.coins < price) return alert("No tienes suficientes GameCoins (⛃).");
+        
+        if (confirm(`¿Deseas descargar este contenido por ⛃ ${price}?`)) {
+            const { error } = await client.from('profiles').update({ 
+                coins: this.user.coins - price 
+            }).eq('id', this.user.id);
+            
+            if (!error) { 
+                this.user.coins -= price; 
+                document.getElementById('userCoins').innerText = this.user.coins; 
+                window.open(link, '_blank'); 
+            } else {
+                alert("Error en la transacción.");
+            }
+        }
+    }
+
+    async showTop() {
+        document.getElementById('gridWrapper').classList.add('hidden');
+        document.getElementById('topSection').classList.remove('hidden');
+        
+        const { data: p } = await client.from('profiles').select('id, username').eq('role', 'colaborador');
+        const { data: i } = await client.from('items').select('author_id');
+        
+        const counts = {}; 
+        i?.forEach(x => counts[x.author_id] = (counts[x.author_id] || 0) + 1);
+        
+        const div = document.getElementById('topList'); 
+        div.innerHTML = '<h3 class="pixel-font" style="font-size:10px; color:var(--gold); text-align:center;">RANKING DE APORTES</h3><br>';
+        
+        p?.map(u => ({...u, c: counts[u.id] || 0}))
+          .sort((a,b) => b.c - a.c)
+          .forEach((u, idx) => { 
+              div.innerHTML += `<div style="padding:10px; border-bottom:1px solid #222;">#${idx+1} ${u.username} - ${u.c} archivos subidos</div>`; 
+          });
+    }
+
+    filter(t, el) { 
+        this.currentFilter = t; 
+        document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active')); 
+        el.classList.add('active'); 
+        document.getElementById('topSection').classList.add('hidden'); 
+        document.getElementById('gridWrapper').classList.remove('hidden'); 
+        this.fetchItems(); 
+    }
+    
+    toggleChat() { 
+        const chatWindow = document.getElementById('chatWindow');
+        const chatContainer = document.getElementById('chatContainer');
+        chatContainer.classList.remove('hidden');
+        chatWindow.classList.toggle('hidden');
+        this._checkVis();
+    }
+    
+    toggleAdminMenu() {
+        const adminMenu = document.getElementById('adminMenu');
+        const chatContainer = document.getElementById('chatContainer');
+        chatContainer.classList.remove('hidden');
+        adminMenu.classList.toggle('hidden');
+        this._checkVis();
+    }
+
+    _checkVis() {
+        const cw = document.getElementById('chatWindow').classList.contains('hidden');
+        const am = document.getElementById('adminMenu').classList.contains('hidden');
+        if (cw && am) {
+            document.getElementById('chatContainer').classList.add('hidden');
+        }
+    }
+
+    toggleAuth(v) { 
+        document.getElementById('loginForm').classList.toggle('hidden', v==='reg'); 
+        document.getElementById('regForm').classList.toggle('hidden', v==='log'); 
+    }
+
+    async logout() { 
+        await client.auth.signOut(); 
+        location.reload(); 
+    }
+}
+
+// Iniciar instancia global
+const amt = new HubManager();

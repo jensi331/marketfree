@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comunidad AM&T | Admin Edition</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div id="authScreen" class="overlay">
+        <div class="auth-box">
+            <h2 class="pixel-font">AM&T DATABASE</h2>
+            <div id="loginForm">
+                <input type="text" id="logUser" class="input-field" placeholder="Gamertag">
+                <input type="password" id="logPass" class="input-field" placeholder="Password">
+                <button onclick="amt.login()" class="btn full-width">ENTRAR</button>
+                <p class="auth-toggle" onclick="amt.toggleAuth('reg')">Registrarse</p>
+            </div>
+            <div id="regForm" class="hidden">
+                <input type="text" id="regUser" class="input-field" placeholder="Nuevo Gamertag">
+                <input type="password" id="regPass" class="input-field" placeholder="Contraseña">
+                <button onclick="amt.register()" class="btn full-width">CREAR CUENTA</button>
+                <p class="auth-toggle" onclick="amt.toggleAuth('log')">Ya tengo cuenta</p>
+            </div>
+        </div>
+    </div>
+
+    <header>
+        <div class="pixel-font title">CENTRO <span class="gold">AM&T</span></div>
+        <div id="userData" class="hidden user-data">
+            <span id="roleTag" class="tag">USER</span>
+            <span id="userNameDisplay">...</span>
+            <div class="coin-display">⛃ <span id="userCoins">0</span></div>
+            <button onclick="amt.logout()" class="btn btn-red">X</button>
+        </div>
+    </header>
+
+    <div class="hero">
+        <div class="nav-bar">
+            <div class="nav-item active" onclick="amt.filter('all', this)">TODO</div>
+            <div class="nav-item" onclick="amt.filter('addon', this)">ADDONS</div>
+            <div class="nav-item" onclick="amt.filter('map', this)">MAPAS</div>
+            <div class="nav-item" onclick="amt.filter('texture', this)">TEXTURAS</div>
+            <div class="nav-item nav-gold" onclick="amt.showTop()">🏆 TOP</div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div id="uploadSection" class="hidden upload-box">
+            <h3 class="pixel-font">PUBLICAR</h3>
+            <div class="upload-grid">
+                <input id="upTitle" class="input-field" placeholder="Título">
+                <select id="upType" class="input-field">
+                    <option value="addon">Addon</option>
+                    <option value="map">Mapa</option>
+                    <option value="texture">Textura</option>
+                </select>
+                
+                <div class="input-field" style="display: flex; align-items: center; gap: 10px; background: #111; grid-column: span 1;">
+                    <label for="upFile" class="pixel-font" style="font-size: 7px; cursor: pointer; color: var(--gold); border: 1px solid #333; padding: 5px;">SUBIR FOTO</label>
+                    <input type="file" id="upFile" accept="image/*" style="display: none;" onchange="document.getElementById('fileName').innerText = this.files[0].name">
+                    <span id="fileName" style="font-size: 8px; color: #777; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Sin archivo</span>
+                </div>
+
+                <input id="upPrice" type="number" class="input-field" placeholder="Precio GC">
+                <input id="upLink" class="input-field full-row" placeholder="URL Descarga (Mediafire, Mega, etc)">
+            </div>
+            <button onclick="amt.upload()" class="btn full-width" style="margin-top:10px;">ENVIAR APORTE</button>
+        </div>
+
+        <div id="topSection" class="hidden top-section">
+            <div id="topList"></div>
+        </div>
+
+        <div id="gridWrapper">
+            <div id="grid" class="grid"></div>
+        </div>
+    </div>
+
+    <div id="modModal" class="overlay hidden mod-layer">
+        <div class="mod-box">
+            <h3 class="pixel-font">MODERAR: <br><span id="modTargetName" class="gold"></span></h3>
+            <input type="hidden" id="modTargetId">
+            <div class="mod-buttons">
+                <button onclick="amt.applyMod('mute', 10)" class="btn">SILENCIAR 10M</button>
+                <button onclick="amt.applyMod('ban')" class="btn btn-red">BANEAR</button>
+                <button onclick="document.getElementById('modModal').classList.add('hidden')" class="btn btn-cancel">SALIR</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="adminBtn" class="admin-float-btn hidden" onclick="amt.toggleAdminMenu()">👑</div>
+    <div class="chat-btn" onclick="amt.toggleChat()">💬</div>
+
+    <div id="chatContainer" class="chat-container hidden">
+        <div id="adminMenu" class="admin-panel hidden">
+            <div class="pixel-font admin-title">ADMIN PANEL</div>
+            <button onclick="amt.adminGive(500)" class="btn btn-small">+500 GC</button>
+            <button onclick="amt.adminGive(-500)" class="btn btn-red btn-small">-500 GC</button>
+            <button onclick="amt.clearGlobalChat()" class="btn btn-red btn-small">BORRAR CHAT</button>
+        </div>
+
+        <div id="chatWindow" class="chat-window">
+            <div class="pixel-font chat-header">GLOBAL CHAT</div>
+            <div id="messages" class="chat-msgs"></div>
+            <div class="chat-input-area">
+                <input type="text" id="chatInput" class="input-field" placeholder="Escribe algo..." onkeypress="amt.handleChat(event)">
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
